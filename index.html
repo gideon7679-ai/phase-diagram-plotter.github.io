@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulasi Diagram Fasa Larutan</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: #f4f6f9;
+      color: #222;
+      max-width: 900px;
+      margin: 20px auto;
+      padding: 0 15px;
+    }
+    h1 { text-align: center; color: #1a237e; margin-bottom: 5px; }
+    p.subtitle { text-align: center; color: #555; margin-top: 0; margin-bottom: 25px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 20px;
+    }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    }
+    label { display: block; font-weight: 600; margin-top: 12px; margin-bottom: 5px; font-size: 14px; }
+    select, input[type="range"] { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #ccc; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 20px;
+      text-align: center;
+    }
+    .metric-box {
+      background: #f8f9fa;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+    }
+    .metric-box span { display: block; font-size: 12px; color: #666; }
+    .metric-box strong { font-size: 16px; color: #0d47a1; }
+    canvas { width: 100%; height: auto; background: #fff; border: 1px solid #eee; border-radius: 8px; }
+  </style>
+</head>
+<body>
+
+  <h1>🌡️ Simulasi Diagram Fasa Larutan</h1>
+  <p class="subtitle">Visualisasi Pergeseran Titik Beku (ΔTf) & Titik Didih (ΔTb) pada Pelarut Air</p>
+
+  <div class="grid">
+    <!-- PANEL KONTROL -->
+    <div class="card">
+      <h3 style="margin-top:0;">⚙️ Parameter Larutan</h3>
+      
+      <label for="solute">Pilih Jenis Zat Terlarut:</label>
+      <select id="solute" onchange="updateSim()">
+        <optgroup label="Non-Elektrolit (α = 0, i = 1)">
+          <option value="1|1">Glukosa (C₆H₁₂O₆) - i = 1</option>
+          <option value="1|1">Urea (CO(NH₂)₂) - i = 1</option>
+          <option value="1|1">Sukrosa (C₁₂H₂₂O₁₁) - i = 1</option>
+        </optgroup>
+        <optgroup label="Elektrolit Kuat (α = 1.0)">
+          <option value="2|1" selected>Natrium Klorida (NaCl) - n = 2</option>
+          <option value="2|1">Asam Klorida (HCl) - n = 2</option>
+          <option value="2|1">Kalium Hidroksida (KOH) - n = 2</option>
+          <option value="3|1">Kalsium Klorida (CaCl₂) - n = 3</option>
+          <option value="3|1">Asam Sulfat (H₂SO₄) - n = 3</option>
+          <option value="3|1">Natrium Sulfat (Na₂SO₄) - n = 3</option>
+          <option value="4|1">Aluminium Klorida (AlCl₃) - n = 4</option>
+          <option value="4|1">Besi(III) Nitrat (Fe(NO₃)₃) - n = 4</option>
+          <option value="5|1">Aluminium Sulfat (Al₂(SO₄)₃) - n = 5</option>
+        </optgroup>
+        <optgroup label="Elektrolit Lemah (Terionisasi Sebagian)">
+          <option value="2|0.05">Asam Asetat (CH₃COOH) - n = 2, α = 0.05</option>
+          <option value="2|0.02">Amonia (NH₄OH) - n = 2, α = 0.02</option>
+          <option value="3|0.10">Asam Karbonat (H₂CO₃) - n = 3, α = 0.10</option>
+        </optgroup>
+      </select>
+
+      <label for="molality">Molalitas Larutan (m): <strong id="m-val">1.5 m</strong></label>
+      <input type="range" id="molality" min="0" max="5" step="0.1" value="1.5" oninput="updateSim()">
+
+      <div class="metrics">
+        <div class="metric-box">
+          <span>Faktor van 't Hoff (i)</span>
+          <strong id="i-val">2.00</strong>
+        </div>
+        <div class="metric-box">
+          <span>Titik Beku (Tf)</span>
+          <strong id="tf-val" style="color:#c62828;">-5.58 °C</strong>
+        </div>
+        <div class="metric-box">
+          <span>Titik Didih (Tb)</span>
+          <strong id="tb-val" style="color:#2e7d32;">101.56 °C</strong>
+        </div>
+      </div>
+
+      <p style="font-size: 12px; color: #666; margin-top: 15px; line-height: 1.4;">
+        <strong>Konstanta Air:</strong> Kf = 1,86 °C/m | Kb = 0,52 °C/m<br>
+        <strong>Rumus:</strong> i = 1 + (n - 1)α
+      </p>
+    </div>
+
+    <!-- GRAFIK DIAGRAM FASA -->
+    <div class="card">
+      <canvas id="phaseChart" width="520" height="360"></canvas>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('phaseChart');
+    const ctx = canvas.getContext('2d');
+
+    function updateSim() {
+      // Ambil input
+      const soluteData = document.getElementById('solute').value.split('|');
+      const n = parseFloat(soluteData[0]);
+      const alpha = parseFloat(soluteData[1]);
+      const m = parseFloat(document.getElementById('molality').value);
+
+      // Hitung faktor van 't Hoff & sifat koligatif
+      const i = 1 + (n - 1) * alpha;
+      const deltaTf = m * 1.86 * i;
+      const deltaTb = m * 0.52 * i;
+      const tf = 0 - deltaTf;
+      const tb = 100 + deltaTb;
+
+      // Update teks tampilan
+      document.getElementById('m-val').innerText = m.toFixed(1) + ' m';
+      document.getElementById('i-val').innerText = i.toFixed(2);
+      document.getElementById('tf-val').innerText = tf.toFixed(2) + ' °C';
+      document.getElementById('tb-val').innerText = tb.toFixed(2) + ' °C';
+
+      drawChart(tf, tb, m * i);
+    }
+
+    function drawChart(tf, tb, effectiveM) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Fungsi pemetaan koordinat Suhu (-30 s/d 130°C) dan Tekanan (0 s/d 1.4 atm) ke Canvas
+      const mapX = (T) => 55 + ((T + 30) / 160) * 430;
+      const mapY = (P) => 310 - (P / 1.4) * 260;
+
+      // Gambar Sumbu X & Y
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(55, 40); ctx.lineTo(55, 310); ctx.lineTo(490, 310);
+      ctx.stroke();
+
+      // Label Sumbu
+      ctx.fillStyle = '#333';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('Tekanan (atm)', 15, 30);
+      ctx.fillText('Suhu (°C)', 250, 345);
+
+      // Garis Referensi 1 atm
+      const y1Atm = mapY(1.0);
+      ctx.strokeStyle = '#aaa';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(55, y1Atm); ctx.lineTo(485, y1Atm);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#666';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('1 atm', 20, y1Atm + 4);
+
+      // --- 1. KURVA AIR MURNI (BIRU) ---
+      const xTrip = mapX(0.01), yTrip = mapY(0.006);
+      const xTfPure = mapX(0), xTbPure = mapX(100);
+
+      ctx.strokeStyle = '#1565c0';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      // Sublimasi
+      ctx.moveTo(mapX(-25), mapY(0.001));
+      ctx.lineTo(xTrip, yTrip);
+      // Membeku (Padat-Cair)
+      ctx.lineTo(mapX(-1.5), mapY(1.35));
+      // Menguap (Cair-Gas)
+      ctx.moveTo(xTrip, yTrip);
+      ctx.quadraticCurveTo(mapX(60), mapY(0.25), mapX(112), mapY(1.35));
+      ctx.stroke();
+
+      // Titik Beku & Didih Murni pada 1 atm
+      drawDot(xTfPure, y1Atm, '#1565c0');
+      drawDot(xTbPure, y1Atm, '#1565c0');
+      ctx.fillStyle = '#1565c0';
+      ctx.fillText('0°C', xTfPure - 8, y1Atm - 8);
+      ctx.fillText('100°C', xTbPure - 15, y1Atm - 8);
+
+      // --- 2. KURVA LARUTAN (MERAH PUTUS-PUTUS) ---
+      if (effectiveM > 0) {
+        const dropP = Math.min(effectiveM * 0.0003, 0.004);
+        const xTripSol = mapX(tf * 0.8), yTripSol = mapY(0.006 - dropP);
+        const xTfSol = mapX(tf), xTbSol = mapX(tb);
+
+        ctx.strokeStyle = '#d32f2f';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        // Membeku Larutan
+        ctx.moveTo(xTripSol, yTripSol);
+        ctx.lineTo(mapX(tf - 1.5), mapY(1.35));
+        // Menguap Larutan
+        ctx.moveTo(xTripSol, yTripSol);
+        ctx.quadraticCurveTo(mapX((tf + tb) / 2 + 10), mapY(0.22), mapX(tb + 10), mapY(1.35));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Titik Beku & Didih Larutan
+        drawDot(xTfSol, y1Atm, '#d32f2f');
+        drawDot(xTbSol, y1Atm, '#d32f2f');
+        ctx.fillStyle = '#d32f2f';
+        ctx.fillText(tf.toFixed(1) + '°C', xTfSol - 18, y1Atm + 16);
+        ctx.fillText(tb.toFixed(1) + '°C', xTbSol - 10, y1Atm + 16);
+      }
+
+      // Label Fasa & Legenda
+      ctx.fillStyle = '#444';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('PADAT', mapX(-22), mapY(0.75));
+      ctx.fillText('CAIR', mapX(38), mapY(0.8));
+      ctx.fillText('GAS', mapX(65), mapY(0.15));
+
+      // Legenda Pojok Kiri Atas
+      ctx.fillStyle = '#1565c0';
+      ctx.fillRect(70, 50, 18, 3);
+      ctx.fillStyle = '#222';
+      ctx.font = '12px sans-serif';
+      ctx.fillText('Air Murni (Pelarut)', 95, 55);
+
+      ctx.fillStyle = '#d32f2f';
+      ctx.fillRect(70, 70, 18, 3);
+      ctx.fillStyle = '#222';
+      ctx.fillText('Larutan', 95, 75);
+    }
+
+    function drawDot(x, y, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Jalankan pertama kali
+    updateSim();
+  </script>
+</body>
+</html>
