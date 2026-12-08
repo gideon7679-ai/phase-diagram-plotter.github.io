@@ -1,6 +1,4 @@
 # 🌡️ Interactive Phase Diagram Plotter
-🚀 **Coba Aplikasi Live:** [Klik di sini untuk membuka simulasi](https://phase-diagram-plotterappio-bmn6qukqwd47ubjjsjywlr.streamlit.app/)
-
 
 Aplikasi web sederhana berbasis **Python (Streamlit & Matplotlib)** untuk memvisualisasikan perubahan diagram fasa ($P$ vs $T$) akibat sifat koligatif larutan.
 
