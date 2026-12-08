@@ -1,4 +1,4 @@
-# 🌡️ Interactive Phase Diagram Plotter
+# 🌡️ Interactive Phase Diagram Plotter Oleh Gideon Sitinjak
 
 Aplikasi web sederhana berbasis **Python (Streamlit & Matplotlib)** untuk memvisualisasikan perubahan diagram fasa ($P$ vs $T$) akibat sifat koligatif larutan.
 
